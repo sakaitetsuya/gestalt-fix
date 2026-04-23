@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<!-- saved from url=(0047)file:///Users/sakaitetsuya/Downloads/index.html -->
+<html lang="ja"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ゲシュタルト崩壊UIを直せ — HCI 第6回</title>
+<link href="./index_files/css2" rel="stylesheet">
+<style>
+:root {
+  --bg: #0b0e16;
+  --surface: #131720;
+  --surface2: #1a2030;
+  --border: #252c3f;
+  --accent: #6e8efb;
+  --proximity: #6e8efb;
+  --similarity: #4ecdc4;
+  --closure: #f7b731;
+  --good: #52e07c;
+  --bad: #ff6b6b;
+  --text: #dde2f0;
+  --muted: #6b7391;
+  --white: #ffffff;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Noto Sans JP', sans-serif;
+  min-height: 100vh;
+}
+
+/* ── HEADER ── */
+header {
+  padding: 28px 24px 20px;
+  text-align: center;
+  position: relative;
+}
+header::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 50%; transform: translateX(-50%);
+  width: 600px; max-width: 90%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border), transparent);
+}
+.header-tag {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: .18em;
+  color: var(--accent);
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+header h1 {
+  font-size: clamp(22px, 4vw, 38px);
+  font-weight: 900;
+  margin-bottom: 8px;
+}
+header h1 em { color: var(--bad); font-style: normal; }
+header h1 strong { color: var(--good); font-weight: 900; }
+header p { font-size: 14px; color: var(--muted); }
+
+/* ── LAYOUT ── */
+.layout {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 20px;
+  max-width: 1180px;
+  margin: 28px auto;
+  padding: 0 20px 80px;
+  align-items: start;
+}
+@media (max-width: 800px) {
+  .layout { grid-template-columns: 1fr; }
+}
+
+/* ── LEFT PANEL ── */
+.left-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  position: sticky;
+  top: 20px;
+}
+
+/* score meter */
+.score-meter {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+}
+.score-top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.score-num {
+  font-family: 'DM Mono', monospace;
+  font-size: 48px;
+  font-weight: 500;
+  color: var(--accent);
+  line-height: 1;
+  transition: color .4s;
+}
+.score-label { font-size: 12px; color: var(--muted); }
+.score-bar-wrap {
+  background: var(--border);
+  border-radius: 99px;
+  height: 8px;
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+.score-bar {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--accent), var(--good));
+  transition: width .6s cubic-bezier(.4,0,.2,1);
+  width: 0%;
+}
+.score-desc {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.7;
+  min-height: 36px;
+}
+
+/* step cards */
+.steps-title {
+  font-size: 11px;
+  letter-spacing: .1em;
+  color: var(--muted);
+  text-transform: uppercase;
+  font-family: 'DM Mono', monospace;
+  margin-bottom: 2px;
+  padding: 0 2px;
+}
+.step-card {
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  cursor: pointer;
+  transition: border-color .2s, background .2s, transform .15s;
+  position: relative;
+  overflow: hidden;
+}
+.step-card::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 3px;
+  border-radius: 0;
+  background: transparent;
+  transition: background .3s;
+}
+.step-card.proximity::before { background: var(--proximity); }
+.step-card.similarity::before { background: var(--similarity); }
+.step-card.closure::before   { background: var(--closure); }
+
+.step-card:not(.done):not(.disabled):hover {
+  border-color: var(--accent);
+  transform: translateX(2px);
+}
+.step-card.done {
+  border-color: transparent;
+  background: var(--surface2);
+  cursor: default;
+}
+.step-card.disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+.step-card.active-pulse {
+  animation: stepGlow .8s ease-out;
+}
+@keyframes stepGlow {
+  0%   { box-shadow: 0 0 0 0 rgba(110,142,251,.5); }
+  100% { box-shadow: 0 0 0 14px transparent; }
+}
+
+.step-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.step-icon {
+  width: 26px; height: 26px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px;
+  flex-shrink: 0;
+  background: var(--border);
+}
+.step-card.proximity .step-icon { background: rgba(110,142,251,.18); }
+.step-card.similarity .step-icon { background: rgba(78,205,196,.18); }
+.step-card.closure .step-icon   { background: rgba(247,183,49,.18); }
+
+.step-name {
+  font-size: 13px;
+  font-weight: 700;
+}
+.step-card.proximity .step-name { color: var(--proximity); }
+.step-card.similarity .step-name { color: var(--similarity); }
+.step-card.closure .step-name   { color: var(--closure); }
+
+.step-desc {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+  padding-left: 36px;
+}
+.step-check {
+  margin-left: auto;
+  font-size: 16px;
+  display: none;
+}
+.step-card.done .step-check { display: block; color: var(--good); }
+
+.apply-btn {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 9px 0;
+  background: var(--accent);
+  color: white;
+  border: none;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: 'Noto Sans JP', sans-serif;
+  cursor: pointer;
+  transition: background .2s, transform .1s;
+}
+.apply-btn:hover { background: #5a7ef5; transform: translateY(-1px); }
+.step-card.disabled .apply-btn { pointer-events: none; }
+
+/* hint box */
+.hint-box {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 8px 8px 0;
+  padding: 12px 14px;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.7;
+}
+.hint-box strong { color: var(--text); }
+
+/* ── RIGHT PANEL ── */
+.right-panel {}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.panel-header-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  font-family: 'DM Mono', monospace;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.bad-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(255,107,107,.15);
+  border: 1px solid rgba(255,107,107,.3);
+  color: var(--bad);
+  font-size: 11px;
+  font-family: 'DM Mono', monospace;
+  padding: 3px 10px;
+  border-radius: 3px;
+}
+.good-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(82,224,124,.12);
+  border: 1px solid rgba(82,224,124,.25);
+  color: var(--good);
+  font-size: 11px;
+  font-family: 'DM Mono', monospace;
+  padding: 3px 10px;
+  border-radius: 3px;
+}
+
+/* the big form preview */
+.form-stage {
+  background: #f0f4f8;
+  border-radius: 14px;
+  padding: 28px;
+  min-height: 520px;
+  position: relative;
+  overflow: hidden;
+  transition: background .4s;
+}
+
+/* annotation bubbles */
+.anno {
+  position: absolute;
+  background: rgba(255,107,107,.92);
+  color: white;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 20px;
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 10;
+  animation: fadeIn .4s ease;
+  box-shadow: 0 2px 12px rgba(0,0,0,.2);
+  transition: opacity .4s;
+}
+.anno.resolved {
+  background: rgba(82,224,124,.9);
+  animation: none;
+}
+@keyframes fadeIn { from { opacity: 0; transform: scale(.8); } to { opacity: 1; transform: scale(1); } }
+
+/* ── FORM ELEMENTS (light UI) ── */
+.form-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.form-card {
+  background: white;
+  border-radius: 10px;
+  padding: 16px;
+  border: 2px solid transparent;
+  transition: border-color .4s, box-shadow .4s, transform .4s;
+}
+.form-card.highlight-closure {
+  border-color: var(--closure);
+  box-shadow: 0 0 0 4px rgba(247,183,49,.15);
+}
+.section-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: #94a3b8;
+  margin-bottom: 10px;
+  display: none;
+  animation: fadeIn .5s ease;
+}
+.section-label.visible { display: block; }
+
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.field-row.single { grid-template-columns: 1fr; }
+
+.f-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  margin-bottom: 4px;
+}
+.f-input {
+  width: 100%;
+  background: #f8fafc;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 13px;
+  color: #94a3b8;
+  font-family: 'Noto Sans JP', sans-serif;
+  pointer-events: none;
+}
+.f-field { margin-bottom: 2px; }
+
+/* buttons area */
+.btn-area {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+  transition: all .4s;
+}
+.ui-btn {
+  padding: 9px 20px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: 'Noto Sans JP', sans-serif;
+  border: none;
+  pointer-events: none;
+  transition: all .4s;
+}
+.ui-btn.primary { background: #2563eb; color: white; }
+.ui-btn.secondary { background: #e2e8f0; color: #475569; }
+.ui-btn.danger { background: #dc2626; color: white; }
+
+/* state: step0 — chaotic layout */
+/* state: step1 — proximity applied */
+/* state: step2 — similarity applied */
+/* state: step3 — closure applied */
+
+/* completion overlay */
+.complete-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(11,14,22,.85);
+  backdrop-filter: blur(8px);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .4s;
+}
+.complete-overlay.show {
+  opacity: 1;
+  pointer-events: auto;
+}
+.complete-modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 48px 40px;
+  max-width: 560px;
+  width: 90%;
+  text-align: center;
+}
+.complete-emoji { font-size: 56px; margin-bottom: 16px; }
+.complete-title {
+  font-size: 28px;
+  font-weight: 900;
+  margin-bottom: 8px;
+}
+.complete-sub {
+  font-size: 15px;
+  color: var(--muted);
+  line-height: 1.8;
+  margin-bottom: 32px;
+}
+.complete-laws {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  margin-bottom: 32px;
+  flex-wrap: wrap;
+}
+.law-chip {
+  padding: 6px 16px;
+  border-radius: 99px;
+  font-size: 13px;
+  font-weight: 700;
+  border: 1.5px solid;
+}
+.restart-btn {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 8px;
+  padding: 12px 32px;
+  font-size: 14px;
+  font-family: 'Noto Sans JP', sans-serif;
+  cursor: pointer;
+  transition: border-color .2s, color .2s;
+}
+.restart-btn:hover { border-color: var(--text); color: var(--text); }
+
+/* issue list */
+.issue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 14px;
+}
+.issue-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+  padding: 8px 12px;
+  background: var(--surface2);
+  border-radius: 6px;
+  border-left: 2px solid transparent;
+  transition: border-color .3s, color .3s;
+  line-height: 1.6;
+}
+.issue-item.resolved {
+  border-left-color: var(--good);
+  color: var(--text);
+}
+.issue-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-top: 4px;
+  transition: background .3s;
+}
+
+/* section divider in right */
+.section-divider {
+  font-size: 11px;
+  color: var(--muted);
+  font-family: 'DM Mono', monospace;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  margin: 18px 0 8px;
+}
+
+/* flash animation */
+@keyframes flashGood {
+  0%   { background: rgba(82,224,124,.3); }
+  100% { background: #f0f4f8; }
+}
+.flash-good { animation: flashGood .8s ease-out forwards; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-tag">HCI 第6回 — ゲシュタルト体験 / 案B</div>
+  <h1><em>崩壊</em>したUIを<strong>修正</strong>しよう</h1>
+  <p>3つのゲシュタルト法則を順番に適用して、認知負荷スコアをゼロにせよ。</p>
+</header>
+
+<div class="layout">
+
+  <!-- ── LEFT ── -->
+  <div class="left-panel">
+
+    <div class="score-meter">
+      <div class="score-top">
+        <div class="score-num" id="scoreNum">87</div>
+        <div class="score-label">認知負荷スコア<br><span style="font-size:10px;color:var(--muted);">低いほど良いUI</span></div>
+      </div>
+      <div class="score-bar-wrap"><div class="score-bar" id="scoreBar" style="width:87%"></div></div>
+      <div class="score-desc" id="scoreDesc">ボタンや入力欄が散在しており、ユーザーは目的を探すのに認知コストを払い続けています。</div>
+    </div>
+
+    <div class="steps-title">適用する法則</div>
+
+    <!-- Step 1: Proximity -->
+    <div class="step-card proximity" id="card0">
+      <div class="step-head">
+        <div class="step-icon">📐</div>
+        <div class="step-name">近接の法則</div>
+        <div class="step-check">✓</div>
+      </div>
+      <div class="step-desc">関連する要素を近くに配置し、無関係な要素は離す。ボタン間の余白が意味を持つ。</div>
+      <button class="apply-btn" onclick="applyStep(0)">この法則を適用する →</button>
+    </div>
+
+    <!-- Step 2: Similarity -->
+    <div class="step-card similarity disabled" id="card1">
+      <div class="step-head">
+        <div class="step-icon">🎨</div>
+        <div class="step-name">類同の法則</div>
+        <div class="step-check">✓</div>
+      </div>
+      <div class="step-desc">同じ役割のボタンは色・形を統一。異なる役割は見た目で区別する。</div>
+      <button class="apply-btn" onclick="applyStep(1)">この法則を適用する →</button>
+    </div>
+
+    <!-- Step 3: Closure -->
+    <div class="step-card closure disabled" id="card2">
+      <div class="step-head">
+        <div class="step-icon">⬜</div>
+        <div class="step-name">包囲の法則</div>
+        <div class="step-check">✓</div>
+      </div>
+      <div class="step-desc">関連する入力項目をカード（枠）で囲み、セクションの境界を明確にする。</div>
+      <button class="apply-btn" onclick="applyStep(2)">この法則を適用する →</button>
+    </div>
+
+    <div class="hint-box" id="hintBox">
+      <strong>ヒント：</strong>上から順に法則を適用してください。各適用後にUIのどこが変わったかを観察しましょう。
+    </div>
+
+    <div class="section-divider">発見された問題点</div>
+    <div class="issue-list" id="issueList"><div class="issue-item" id="i0">
+      <div class="issue-dot" style="background:var(--proximity)"></div>
+      <span>【近接】削除ボタンが決定・キャンセルと等間隔で並んでおり、誤タップのリスクがある</span></div><div class="issue-item" id="i1">
+      <div class="issue-dot" style="background:var(--similarity)"></div>
+      <span>【類同】すべてのボタンが同じスタイルで、役割の違いが視覚的に分からない</span></div><div class="issue-item" id="i2">
+      <div class="issue-dot" style="background:var(--closure)"></div>
+      <span>【包囲】住所情報と支払い情報が混在しており、どこから何の入力か判断が難しい</span></div></div>
+
+  </div>
+
+  <!-- ── RIGHT ── */-->
+  <div class="right-panel">
+    <div class="panel-header">
+      <div class="panel-header-title">フォームプレビュー</div>
+      <div id="formTag" class="bad-tag">⚠ 修正前</div>
+    </div>
+
+    <div class="form-stage" id="formStage">
+      <div style="font-size:14px;font-weight:700;color:#475569;margin-bottom:16px;">アカウント登録</div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+        <div class="f-field"><div class="f-label">名前</div><input class="f-input" value="山田 太郎" readonly=""></div>
+        <div class="f-field"><div class="f-label">郵便番号</div><input class="f-input" value="〒123-4567" readonly=""></div>
+        <div class="f-field"><div class="f-label">パスワード</div><input class="f-input" value="••••••••" readonly=""></div>
+        <div class="f-field"><div class="f-label">都道府県</div><input class="f-input" value="東京都" readonly=""></div>
+        <div class="f-field"><div class="f-label">パスワード（確認）</div><input class="f-input" value="••••••••" readonly=""></div>
+        <div class="f-field"><div class="f-label">市区町村</div><input class="f-input" value="渋谷区" readonly=""></div>
+        <div class="f-field"><div class="f-label">メールアドレス</div><input class="f-input" value="example@mail.com" readonly=""></div>
+        <div class="f-field"><div class="f-label">番地</div><input class="f-input" value="1-2-3" readonly=""></div>
+      </div>
+
+      <div class="btn-area">
+        <button class="ui-btn primary">✓ 登録</button>
+        <button class="ui-btn secondary">↺ リセット</button>
+        <button class="ui-btn danger">🗑 削除</button>
+      </div>
+
+      <div class="anno" style="top:14px;right:16px;">❶ 項目が混在</div>
+      <div class="anno" style="bottom:14px;left:50%;transform:translateX(-50%);">❷ ボタンが等間隔</div></div>
+  </div>
+
+</div>
+
+<!-- Completion Overlay -->
+<div class="complete-overlay" id="completeOverlay">
+  <div class="complete-modal">
+    <div class="complete-emoji">🎉</div>
+    <div class="complete-title">修正完了！</div>
+    <div class="complete-sub">
+      3つのゲシュタルト法則を適用し、認知負荷スコアを <strong style="color:var(--good)">87 → 0</strong> に下げました。<br>
+      体制化は「見た目を整える」のではなく、<strong>情報の論理構造を視覚に翻訳すること</strong>です。
+    </div>
+    <div class="complete-laws">
+      <div class="law-chip" style="color:var(--proximity);border-color:var(--proximity);">📐 近接の法則</div>
+      <div class="law-chip" style="color:var(--similarity);border-color:var(--similarity);">🎨 類同の法則</div>
+      <div class="law-chip" style="color:var(--closure);border-color:var(--closure);">⬜ 包囲の法則</div>
+    </div>
+    <button class="restart-btn" onclick="restart()">最初からやり直す</button>
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────────
+// STATE
+// ─────────────────────────────────
+let step = 0; // 0=initial, 1=proximity done, 2=similarity done, 3=closure done
+
+const scores  = [87, 52, 24, 0];
+const scoreColors = ['var(--bad)', '#f7b731', '#4ecdc4', 'var(--good)'];
+const scoreDescs = [
+  'ボタンや入力欄が散在しており、ユーザーは目的を探すのに認知コストを払い続けています。',
+  '関連するボタンがグループ化されました。しかし、ボタンの見た目が揃っておらず役割が不明瞭です。',
+  'ボタンの役割が色で明確になりました。しかし、住所と支払いの境界がまだ曖昧です。',
+  '✓ すべての法則が適用されました。探索コスト・誤操作リスク・学習コストがすべて低減しています。'
+];
+
+const hints = [
+  '<strong>ヒント：</strong>「近接の法則」を適用してみましょう。決定・キャンセルと削除ボタンは本当に同じグループですか？',
+  '<strong>ヒント：</strong>「類同の法則」を適用しましょう。3つのボタンはそれぞれ異なる役割を持っています。色で区別できますか？',
+  '<strong>ヒント：</strong>「包囲の法則」を適用しましょう。住所入力と支払い情報は別のセクションのはず。カードで囲んで区切りましょう。',
+  '<strong>完了！</strong> すべての法則が適用されました。'
+];
+
+const issues = [
+  { id: 'i0', text: '【近接】削除ボタンが決定・キャンセルと等間隔で並んでおり、誤タップのリスクがある', resolvedAt: 1 },
+  { id: 'i1', text: '【類同】すべてのボタンが同じスタイルで、役割の違いが視覚的に分からない', resolvedAt: 2 },
+  { id: 'i2', text: '【包囲】住所情報と支払い情報が混在しており、どこから何の入力か判断が難しい', resolvedAt: 3 },
+];
+
+const issueColors = [
+  'var(--proximity)', 'var(--similarity)', 'var(--closure)'
+];
+
+// ─────────────────────────────────
+// RENDER ISSUES
+// ─────────────────────────────────
+function renderIssues() {
+  const container = document.getElementById('issueList');
+  container.innerHTML = '';
+  issues.forEach((iss, i) => {
+    const resolved = step >= iss.resolvedAt;
+    const div = document.createElement('div');
+    div.className = 'issue-item' + (resolved ? ' resolved' : '');
+    div.id = iss.id;
+    div.innerHTML = `
+      <div class="issue-dot" style="background:${resolved ? 'var(--good)' : issueColors[i]}"></div>
+      <span>${resolved ? '✓ 解決：' : ''}${iss.text}</span>`;
+    container.appendChild(div);
+  });
+}
+
+// ─────────────────────────────────
+// RENDER FORM
+// ─────────────────────────────────
+function renderForm() {
+  const stage = document.getElementById('formStage');
+
+  // step 0 — chaotic
+  if (step === 0) {
+    stage.className = 'form-stage';
+    stage.innerHTML = `
+      <div style="font-size:14px;font-weight:700;color:#475569;margin-bottom:16px;">アカウント登録</div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+        <div class="f-field"><div class="f-label">名前</div><input class="f-input" value="山田 太郎" readonly></div>
+        <div class="f-field"><div class="f-label">郵便番号</div><input class="f-input" value="〒123-4567" readonly></div>
+        <div class="f-field"><div class="f-label">パスワード</div><input class="f-input" value="••••••••" readonly></div>
+        <div class="f-field"><div class="f-label">都道府県</div><input class="f-input" value="東京都" readonly></div>
+        <div class="f-field"><div class="f-label">パスワード（確認）</div><input class="f-input" value="••••••••" readonly></div>
+        <div class="f-field"><div class="f-label">市区町村</div><input class="f-input" value="渋谷区" readonly></div>
+        <div class="f-field"><div class="f-label">メールアドレス</div><input class="f-input" value="example@mail.com" readonly></div>
+        <div class="f-field"><div class="f-label">番地</div><input class="f-input" value="1-2-3" readonly></div>
+      </div>
+
+      <div class="btn-area">
+        <button class="ui-btn primary">✓ 登録</button>
+        <button class="ui-btn secondary">↺ リセット</button>
+        <button class="ui-btn danger">🗑 削除</button>
+      </div>
+
+      <div class="anno" style="top:14px;right:16px;">❶ 項目が混在</div>
+      <div class="anno" style="bottom:14px;left:50%;transform:translateX(-50%);">❷ ボタンが等間隔</div>`;
+
+    return;
+  }
+
+  // step 1 — proximity applied (buttons separated)
+  if (step === 1) {
+    stage.className = 'form-stage flash-good';
+    stage.innerHTML = `
+      <div style="font-size:14px;font-weight:700;color:#475569;margin-bottom:16px;">アカウント登録</div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+        <div class="f-field"><div class="f-label">名前</div><input class="f-input" value="山田 太郎" readonly></div>
+        <div class="f-field"><div class="f-label">郵便番号</div><input class="f-input" value="〒123-4567" readonly></div>
+        <div class="f-field"><div class="f-label">パスワード</div><input class="f-input" value="••••••••" readonly></div>
+        <div class="f-field"><div class="f-label">都道府県</div><input class="f-input" value="東京都" readonly></div>
+        <div class="f-field"><div class="f-label">パスワード（確認）</div><input class="f-input" value="••••••••" readonly></div>
+        <div class="f-field"><div class="f-label">市区町村</div><input class="f-input" value="渋谷区" readonly></div>
+        <div class="f-field"><div class="f-label">メールアドレス</div><input class="f-input" value="example@mail.com" readonly></div>
+        <div class="f-field"><div class="f-label">番地</div><input class="f-input" value="1-2-3" readonly></div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div class="btn-area">
+          <button class="ui-btn primary">✓ 登録</button>
+          <button class="ui-btn secondary">↺ リセット</button>
+        </div>
+        <button class="ui-btn danger" style="margin-left:auto;">🗑 削除</button>
+      </div>
+
+      <div class="anno resolved" style="bottom:14px;left:50%;transform:translateX(-50%);">✓ 削除ボタンを分離</div>`;
+    return;
+  }
+
+  // step 2 — similarity applied (buttons styled by role)
+  if (step === 2) {
+    stage.className = 'form-stage flash-good';
+    stage.innerHTML = `
+      <div style="font-size:14px;font-weight:700;color:#475569;margin-bottom:16px;">アカウント登録</div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+        <div class="f-field"><div class="f-label">名前</div><input class="f-input" value="山田 太郎" readonly></div>
+        <div class="f-field"><div class="f-label">郵便番号</div><input class="f-input" value="〒123-4567" readonly></div>
+        <div class="f-field"><div class="f-label">パスワード</div><input class="f-input" value="••••••••" readonly></div>
+        <div class="f-field"><div class="f-label">都道府県</div><input class="f-input" value="東京都" readonly></div>
+        <div class="f-field"><div class="f-label">パスワード（確認）</div><input class="f-input" value="••••••••" readonly></div>
+        <div class="f-field"><div class="f-label">市区町村</div><input class="f-input" value="渋谷区" readonly></div>
+        <div class="f-field"><div class="f-label">メールアドレス</div><input class="f-input" value="example@mail.com" readonly></div>
+        <div class="f-field"><div class="f-label">番地</div><input class="f-input" value="1-2-3" readonly></div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div class="btn-area">
+          <button class="ui-btn primary" style="background:#2563eb;">✓ 登録する</button>
+          <button class="ui-btn secondary" style="background:#e2e8f0;color:#475569;">× キャンセル</button>
+        </div>
+        <button class="ui-btn danger" style="background:#fee2e2;color:#dc2626;border:1.5px solid #fca5a5;font-size:12px;">🗑 アカウントを削除</button>
+      </div>`;
+    return;
+  }
+
+  // step 3 — closure applied (full card layout)
+  if (step === 3) {
+    stage.className = 'form-stage flash-good';
+    stage.style.background = '#f1f5f9';
+    stage.innerHTML = `
+      <div style="font-size:15px;font-weight:700;color:#1e293b;margin-bottom:18px;">アカウント登録</div>
+
+      <div class="form-card highlight-closure" style="margin-bottom:12px;">
+        <div class="section-label visible">👤 基本情報</div>
+        <div class="field-row">
+          <div class="f-field"><div class="f-label">名前</div><input class="f-input" value="山田 太郎" readonly></div>
+          <div class="f-field"><div class="f-label">メールアドレス</div><input class="f-input" value="example@mail.com" readonly></div>
+        </div>
+        <div style="margin-top:8px;">
+          <div class="field-row">
+            <div class="f-field"><div class="f-label">パスワード</div><input class="f-input" value="••••••••" readonly></div>
+            <div class="f-field"><div class="f-label">パスワード（確認）</div><input class="f-input" value="••••••••" readonly></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-card highlight-closure" style="margin-bottom:16px;">
+        <div class="section-label visible">📍 住所</div>
+        <div class="field-row">
+          <div class="f-field"><div class="f-label">郵便番号</div><input class="f-input" value="〒123-4567" readonly></div>
+          <div class="f-field"><div class="f-label">都道府県</div><input class="f-input" value="東京都" readonly></div>
+        </div>
+        <div style="margin-top:8px;" class="field-row">
+          <div class="f-field"><div class="f-label">市区町村</div><input class="f-input" value="渋谷区" readonly></div>
+          <div class="f-field"><div class="f-label">番地</div><input class="f-input" value="1-2-3" readonly></div>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div class="btn-area">
+          <button class="ui-btn primary" style="background:#2563eb;">✓ 登録する</button>
+          <button class="ui-btn secondary" style="background:#e2e8f0;color:#475569;">× キャンセル</button>
+        </div>
+        <button class="ui-btn danger" style="background:#fee2e2;color:#dc2626;border:1.5px solid #fca5a5;font-size:12px;">🗑 アカウントを削除</button>
+      </div>`;
+    return;
+  }
+}
+
+// ─────────────────────────────────
+// APPLY STEP
+// ─────────────────────────────────
+function applyStep(idx) {
+  if (idx !== step) return;
+
+  step++;
+
+  // update score
+  const sn = document.getElementById('scoreNum');
+  const sb = document.getElementById('scoreBar');
+  const sd = document.getElementById('scoreDesc');
+
+  animateScore(parseInt(sn.textContent), scores[step], sn, sb);
+  sd.textContent = scoreDescs[step];
+
+  // update step cards
+  const card = document.getElementById('card' + idx);
+  card.classList.add('done');
+  card.classList.remove('active-pulse');
+  void card.offsetWidth;
+  card.classList.add('active-pulse');
+
+  if (step < 3) {
+    const next = document.getElementById('card' + step);
+    next.classList.remove('disabled');
+  }
+
+  // hint
+  document.getElementById('hintBox').innerHTML = hints[step];
+
+  // form tag
+  const tag = document.getElementById('formTag');
+  if (step === 3) {
+    tag.className = 'good-tag';
+    tag.textContent = '✓ 修正完了';
+  } else {
+    tag.className = 'bad-tag';
+    tag.textContent = `⚠ 修正中 (${step}/3)`;
+  }
+
+  renderIssues();
+  renderForm();
+
+  if (step === 3) {
+    setTimeout(() => {
+      document.getElementById('completeOverlay').classList.add('show');
+    }, 1200);
+  }
+}
+
+// ─────────────────────────────────
+// ANIMATE SCORE
+// ─────────────────────────────────
+function animateScore(from, to, el, bar) {
+  const duration = 800;
+  const start = performance.now();
+  const colors = ['var(--bad)', '#f7b731', '#4ecdc4', 'var(--good)'];
+
+  function update(now) {
+    const t = Math.min((now - start) / duration, 1);
+    const ease = 1 - Math.pow(1 - t, 3);
+    const val = Math.round(from + (to - from) * ease);
+    el.textContent = val;
+    bar.style.width = val + '%';
+    // color
+    if (val > 60) bar.style.background = 'linear-gradient(90deg, var(--bad), #f7b731)';
+    else if (val > 30) bar.style.background = 'linear-gradient(90deg, #f7b731, #4ecdc4)';
+    else if (val > 0) bar.style.background = 'linear-gradient(90deg, #4ecdc4, var(--good))';
+    else bar.style.background = 'var(--good)';
+    if (t < 1) requestAnimationFrame(update);
+  }
+  requestAnimationFrame(update);
+}
+
+// ─────────────────────────────────
+// RESTART
+// ─────────────────────────────────
+function restart() {
+  step = 0;
+  document.getElementById('completeOverlay').classList.remove('show');
+
+  // reset score
+  const sn = document.getElementById('scoreNum');
+  sn.textContent = '87';
+  const sb = document.getElementById('scoreBar');
+  sb.style.width = '87%';
+  sb.style.background = 'linear-gradient(90deg, var(--bad), #f7b731)';
+  document.getElementById('scoreDesc').textContent = scoreDescs[0];
+
+  // reset cards
+  for (let i = 0; i < 3; i++) {
+    const c = document.getElementById('card' + i);
+    c.classList.remove('done', 'active-pulse');
+    if (i > 0) c.classList.add('disabled');
+  }
+
+  // reset tag
+  const tag = document.getElementById('formTag');
+  tag.className = 'bad-tag';
+  tag.textContent = '⚠ 修正前';
+
+  document.getElementById('hintBox').innerHTML = hints[0];
+  renderIssues();
+  renderForm();
+}
+
+// ─────────────────────────────────
+// INIT
+// ─────────────────────────────────
+renderIssues();
+renderForm();
+</script>
+
+
+</body></html>
